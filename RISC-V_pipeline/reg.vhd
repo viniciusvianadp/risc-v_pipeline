@@ -17,8 +17,8 @@ architecture reg_arc of reg is
             for index in 0 to size-1 loop
                 o(index) <= '0';
             end loop;
-         elsif r = '0' then
-            if en = '1' and clk'event and clk = '1' then
+         elsif r = '0' and en = '1' then
+            if clk'event and clk = '1' then
                 o <= i;
             end if;
          end if;
