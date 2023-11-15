@@ -101,14 +101,14 @@ architecture processor_df_arc of processor_df is
           o : out bit_vector (size-1 downto 0)
       );
      end component;
-     component aluControl is
+     component alu_control is
       port(
       aluOp: in bit_vector(1 downto 0);
       aluCtrl: out bit_vector(3 downto 0);
       i_30: in bit;
       func3: in bit_vector(2 downto 0)
       );
-     end component;
+     end component alu_control;
 
     signal readData1, readData2, writeData, instruct_extended, aluB, ula_result : bit_vector(63 downto 0);
     signal ula_zero: bit;
@@ -195,7 +195,7 @@ architecture processor_df_arc of processor_df is
 
       if_id: reg
        generic map(
-        size => 96
+        size => 101
         )
        port map(
         en => '1', 
@@ -253,7 +253,7 @@ architecture processor_df_arc of processor_df is
 
       id_ex: reg
         generic map(
-          size => 256
+          size => 273
         )
         port map(
           en => '1', 
@@ -339,7 +339,7 @@ architecture processor_df_arc of processor_df is
 
       ex_mem: reg
         generic map(
-          size => 193
+          size => 203
         )
         port map(
           en => '1', 
@@ -383,7 +383,7 @@ architecture processor_df_arc of processor_df is
 
       mem_wb: reg
         generic map(
-          size => 128
+          size => 135
         )
         port map(
           en => '1', 
