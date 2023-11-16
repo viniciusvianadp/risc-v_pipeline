@@ -1,6 +1,5 @@
 library IEEE;
 use IEEE.numeric_bit.all;
-use IEEE.math_real.all;
 
 entity processor_df is
   port(
@@ -30,67 +29,6 @@ entity processor_df is
 end entity processor_df;
 
 architecture processor_df_arc of processor_df is
-    component mux2to1 is
-        generic(
-            size : natural := 64
-        );
-        port(
-            i0, i1: in bit_vector (size-1 downto 0);
-            o : out bit_vector (size-1 downto 0);
-            sel : in bit
-        );
-    end component mux2to1;
-    component shiftleft1 is
-        generic(
-          ws: natural := 64); -- word size
-        port(
-          i: in  bit_vector(ws-1 downto 0); -- input
-          o: out bit_vector(ws-1 downto 0)  -- output
-        );
-    end component shiftleft1;
-    component signExtend is
-        port(
-            i: in  bit_vector(31 downto 0); -- input
-            o: out bit_vector(63 downto 0) -- output
-        );
-    end component signExtend;
-    component alu is
-        generic (
-          size : natural := 64
-        );
-        port (
-          A, B : in  bit_vector(size-1 downto 0); -- inputs
-          F    : out bit_vector(size-1 downto 0); -- output
-          S    : in  bit_vector(3 downto 0); -- op selection
-          Z    : out bit; -- zero flag
-          Ov   : out bit; -- overflow flag
-          Co   : out bit  -- carry out 
-        );
-    end component alu;
-    component regfile is
-        generic(
-            reg_n:  natural := 10;
-            word_s: natural := 64
-        );
-        port(
-          clock:        in   bit;
-          reset:        in   bit;
-          regWrite:     in   bit;
-          rr1, rr2, wr: in   bit_vector(natural(ceil(log2(real(reg_n))))-1 downto 0);
-          d:            in   bit_vector(word_s-1 downto 0);
-          q1, q2:       out  bit_vector(word_s-1 downto 0)
-        );
-    end component regfile;
-    component PC is
-        generic(
-            size : natural := 32
-        );
-        port (
-            r, clk: in bit;
-            i : in bit_vector (size-1 downto 0);
-            o : out bit_vector (size-1 downto 0)
-        );
-    end component PC;
     component reg is
       generic(
       size : natural := 64
@@ -100,22 +38,78 @@ architecture processor_df_arc of processor_df is
           i : in bit_vector (size-1 downto 0);
           o : out bit_vector (size-1 downto 0)
       );
-     end component;
-     component alu_control is
+     end component reg;
+     component if_stage is
       port(
-      aluOp: in bit_vector(1 downto 0);
-      aluCtrl: out bit_vector(3 downto 0);
-      i_30: in bit;
-      func3: in bit_vector(2 downto 0)
+        -- Inputs
+        clock : in bit;
+        reset : in bit;
+        pcBranch : in bit_vector(63 downto 0);
+        pcsrc : in bit;
+        -- Outputs
+        pcOut : out bit_vector(63 downto 0)
       );
-     end component alu_control;
+    end component if_stage;
+    component id_stage is
+      port(
+        clock : in bit;
+        reset : in bit;
+        mem_wb_regWrite : in bit;
+        mem_wb_writeReg : in bit_vector(4 downto 0);
+        if_id_imOut : in bit_vector(31 downto 0);
+        readData1 : out bit_vector(63 downto 0);
+        readData2 : out bit_vector(63 downto 0);
+        writeData : in bit_vector(63 downto 0);
+        opcode : out bit_vector(6 downto 0);
+        instruct_extended : out bit_vector(63 downto 0)
+    );
+    end component id_stage;
+    component ex_stage is
+      port(
+        -- inputs
+        id_ex_readData1 : in bit_vector(63 downto 0);
+        id_ex_readData2 : in bit_vector(63 downto 0);
+        id_ex_instruct_extended : in bit_vector(63 downto 0);
+        id_ex_control_ex : in bit_vector(2 downto 0);
+        id_ex_aluCtl_inst : in bit_vector(3 downto 0);
+        id_ex_PC_out : in bit_vector(63 downto 0);
+        -- outputs
+        pcBranch : out bit_vector(63 downto 0);
+        ula_result : out bit_vector(63 downto 0);
+        ula_zero : out bit
+    );
+    end component ex_stage;
+    component mem_stage is
+      port(
+          -- Inputs
+          ex_mem_zero : in bit;
+          ex_mem_control_mem : in bit_vector(2 downto 0);
+          ex_mem_ula_result : in bit_vector(63 downto 0);
+          ex_mem_writeData : in bit_vector(63 downto 0);
+          -- Outputs
+          pcsrc : out bit;
+          dmMemRead : out bit;
+          dmMemWrite : out bit;
+          dmAddr : out bit_vector(63 downto 0);
+          dmIn : out bit_vector(63 downto 0)
+      );
+    end component;
+    component wb_stage is
+      port(
+          -- inputs
+          mem_wb_ula_result : in bit_vector(63 downto 0);
+          mem_wb_dmOut : in bit_vector(63 downto 0);
+          mem_wb_memToReg : in bit;
+          -- outputs
+          writeData : out bit_vector(63 downto 0)
+      );
+    end component;
 
-    signal readData1, readData2, writeData, instruct_extended, aluB, ula_result : bit_vector(63 downto 0);
+    signal readData1, readData2, writeData, instruct_extended, ula_result : bit_vector(63 downto 0);
     signal ula_zero: bit;
-    signal PC_in, PC_out: bit_vector(63 downto 0);
-    signal plus4, pc_plus4, shiftleft_result, pcBranch: bit_vector(63 downto 0);
+    signal PC_out: bit_vector(63 downto 0);
+    signal pcBranch: bit_vector(63 downto 0);
     signal pcsrc: bit;
-    signal aluCtrl: bit_vector(3 downto 0);
     ---------------------
     -- Pipeline registers
     ---------------------
@@ -149,41 +143,17 @@ architecture processor_df_arc of processor_df is
       -- STAGE 1: FETCH
       -------------------------------------------------------------------------
 
-      -- Outputs
-      imAddr <= PC_out;
-      
-      pc_src : mux2to1
-      generic map(size => 64)
-      port map(
-        i0 => pc_plus4, 
-        i1 => ex_mem_pcBranch, 
-        o => PC_in, 
-        sel => pcsrc
-      );
-
-      -- constant 4 (PC = PC + 4)
-      plus4 <= bit_vector(to_unsigned(4, 64));
-
-      somador_PC_plus4 : alu
+      fetch: if_stage
         port map(
-          A => PC_out, 
-          B => plus4, 
-          F => pc_plus4, 
-          S => "0010", -- add 
-          Z => open,
-          Ov => open,
-          Co => open
-       );
+          clock => clock,
+          reset => reset,
+          pcBranch => pcBranch,
+          pcsrc => pcsrc,
+          pcOut => PC_out
+        );
 
-      programCounter : PC 
-         generic map(size => 64)
-         port map(
-            r => reset, 
-            clk => clock, 
-            i => PC_in, 
-            o => PC_out
-         );
-
+      -- Output
+      imAddr <= PC_out;
 
       -------------------------------------------------------------------------
       -- IF/ID
@@ -213,28 +183,19 @@ architecture processor_df_arc of processor_df is
       -- STAGE 2: DECODE
       -------------------------------------------------------------------------
       
-      -- Outputs
-      opcode <= if_id_imOut(6 downto 0);
-
-      registerFile : regfile
-          generic map(reg_n => 32, word_s => 64)
-          port map(
-            clock => clock, 
-            reset => reset, 
-            regWrite => mem_wb_regWrite, 
-            rr1 => if_id_imOut(19 downto 15), 
-            rr2 => if_id_imOut(24 downto 20), 
-            wr => mem_wb_writeReg, 
-            d => writeData, 
-            q1 => readData1, 
-            q2 => readData2
-          );
-
-      signExtension_unit : signExtend
-          port map(
-             i => if_id_imOut, 
-             o => instruct_extended
-          );
+      decode: id_stage
+        port map(
+          clock => clock,
+          reset => reset,
+          mem_wb_regWrite => mem_wb_regWrite,
+          mem_wb_writeReg => mem_wb_writeReg,
+          if_id_imOut => if_id_imOut,
+          readData1 => readData1,
+          readData2 => readData2,
+          writeData => writeData,
+          opcode => opcode,
+          instruct_extended => instruct_extended
+        );
 
       -------------------------------------------------------------------------
       -- ID/EX
@@ -278,51 +239,20 @@ architecture processor_df_arc of processor_df is
       -- STAGE 3: EXECUTE
       -------------------------------------------------------------------------
 
-      alu_src : mux2to1
-        generic map(size => 64)
+      execute: ex_stage
         port map(
-          i0 => id_ex_readData2,
-          i1 => id_ex_instruct_extended, 
-          o => aluB, 
-          sel => id_ex_control_ex(0)
-       );
-
-      ula : alu
-        port map(
-          A => id_ex_readData1, 
-          B => aluB, 
-          F => ula_result, 
-          S => aluCtrl, 
-          Z => ula_zero, 
-          Ov => open, 
-          Co => open
-       );
-
-       somador_PCbranch : alu
-          port map(
-            A => id_ex_PC_out, 
-            B => shiftleft_result, 
-            F => pcBranch, 
-            S => "0010", -- add
-            Z => open,
-            Ov => open,
-            Co => open
-         );
-
-        shift_left : shiftleft1
-          generic map(ws => 64)
-          port map(
-            i => id_ex_instruct_extended, 
-            o => shiftleft_result
+          -- inputs
+          id_ex_readData1 => id_ex_readData1,
+          id_ex_readData2 => id_ex_readData2,
+          id_ex_instruct_extended => id_ex_instruct_extended,
+          id_ex_control_ex => id_ex_control_ex,
+          id_ex_aluCtl_inst => id_ex_aluCtl_inst,
+          id_ex_PC_out => id_ex_PC_out,
+          -- outputs
+          pcBranch => pcBranch,
+          ula_result => ula_result,
+          ula_zero => ula_zero
         );
-
-        alucontrol_uc: aluControl
-         port map(
-          aluOp => id_ex_control_ex(2 downto 1), 
-          aluCtrl => aluCtrl, 
-          i_30 => id_ex_aluCtl_inst(3), 
-          func3 => id_ex_aluCtl_inst(2 downto 0)
-          );
 
       -------------------------------------------------------------------------
       -- EX/MEM
@@ -362,13 +292,20 @@ architecture processor_df_arc of processor_df is
       -- STAGE 4: MEMORY
       -------------------------------------------------------------------------
       
-      pcsrc   <= ex_mem_zero and ex_mem_control_mem(2);
-
-      -- Outputs
-      dmMemRead  <= ex_mem_control_mem(1);
-      dmMemWrite <= ex_mem_control_mem(0);
-      dmAddr <= ex_mem_ula_result;
-      dmIn   <= ex_mem_writeData;
+      memory: mem_stage
+        port map(
+          -- Inputs
+          ex_mem_zero => ex_mem_zero,
+          ex_mem_control_mem => ex_mem_control_mem,
+          ex_mem_ula_result => ex_mem_ula_result,
+          ex_mem_writeData => ex_mem_writeData,
+          -- Outputs
+          pcsrc => pcsrc,
+          dmMemRead => dmMemRead,
+          dmMemWrite => dmMemWrite,
+          dmAddr => dmAddr,
+          dmIn => dmIn
+        );
       -- ex_mem_pcBranch goes to pcsrc mux2to1
 
       -------------------------------------------------------------------------
@@ -404,13 +341,14 @@ architecture processor_df_arc of processor_df is
       -- STAGE 5: WRITE BACK
       -------------------------------------------------------------------------
         
-      mem_To_Reg : mux2to1
-         generic map(size => 64)
-         port map(
-            i0 => mem_wb_ula_result,
-            i1 => mem_wb_dmOut, 
-            o => writeData, 
-            sel => mem_wb_memToReg   
-         );     
+      write_back: wb_stage
+        port map(
+          -- inputs
+          mem_wb_ula_result => mem_wb_ula_result,
+          mem_wb_dmOut => mem_wb_dmOut,
+          mem_wb_memToReg => mem_wb_memToReg,
+          -- outputs
+          writeData => writeData
+        );    
         
 end architecture processor_df_arc;

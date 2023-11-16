@@ -1,0 +1,115 @@
+entity ex_stage is
+    port(
+        -- inputs
+        id_ex_readData1 : in bit_vector(63 downto 0);
+        id_ex_readData2 : in bit_vector(63 downto 0);
+        id_ex_instruct_extended : in bit_vector(63 downto 0);
+        id_ex_control_ex : in bit_vector(2 downto 0);
+        id_ex_aluCtl_inst : in bit_vector(3 downto 0);
+        id_ex_PC_out : in bit_vector(63 downto 0);
+        -- outputs
+        pcBranch : out bit_vector(63 downto 0);
+        ula_result : out bit_vector(63 downto 0);
+        ula_zero : out bit
+    );
+end entity;
+
+
+architecture ex_arc of ex_stage is
+    component mux2to1 is
+        generic(
+            size : natural := 64
+        );
+        port(
+            i0, i1: in bit_vector (size-1 downto 0);
+            o : out bit_vector (size-1 downto 0);
+            sel : in bit
+        );
+    end component mux2to1;
+    component alu is
+        generic (
+          size : natural := 64
+        );
+        port (
+          A, B : in  bit_vector(size-1 downto 0); -- inputs
+          F    : out bit_vector(size-1 downto 0); -- output
+          S    : in  bit_vector(3 downto 0); -- op selection
+          Z    : out bit; -- zero flag
+          Ov   : out bit; -- overflow flag
+          Co   : out bit  -- carry out 
+        );
+    end component alu;
+    component shiftleft1 is
+        generic(
+          ws: natural := 64); -- word size
+        port(
+          i: in  bit_vector(ws-1 downto 0); -- input
+          o: out bit_vector(ws-1 downto 0)  -- output
+        );
+    end component shiftleft1;
+    component alu_control is
+        port(
+        aluOp: in bit_vector(1 downto 0);
+        aluCtrl: out bit_vector(3 downto 0);
+        i_30: in bit;
+        func3: in bit_vector(2 downto 0)
+        );
+       end component alu_control;
+
+       signal aluB : bit_vector(63 downto 0);
+       signal aluCtrl : bit_vector(3 downto 0);
+       signal shiftleft_result : bit_vector(63 downto 0);
+
+  begin
+     
+      -------------------------------------------------------------------------
+      -- STAGE 3: EXECUTE
+      -------------------------------------------------------------------------
+
+      alu_src : mux2to1
+        generic map(size => 64)
+        port map(
+          i0 => id_ex_readData2,
+          i1 => id_ex_instruct_extended, 
+          o => aluB, 
+          sel => id_ex_control_ex(0)
+       );
+
+      ula : alu
+        port map(
+          A => id_ex_readData1, 
+          B => aluB, 
+          F => ula_result, 
+          S => aluCtrl, 
+          Z => ula_zero, 
+          Ov => open, 
+          Co => open
+       );
+
+       somador_PCbranch : alu
+          port map(
+            A => id_ex_PC_out, 
+            B => shiftleft_result, 
+            F => pcBranch, 
+            S => "0010", -- add
+            Z => open,
+            Ov => open,
+            Co => open
+         );
+
+        shift_left : shiftleft1
+          generic map(ws => 64)
+          port map(
+            i => id_ex_instruct_extended, 
+            o => shiftleft_result
+        );
+
+        alucontrol_uc: alu_control
+         port map(
+          aluOp => id_ex_control_ex(2 downto 1), 
+          aluCtrl => aluCtrl, 
+          i_30 => id_ex_aluCtl_inst(3), 
+          func3 => id_ex_aluCtl_inst(2 downto 0)
+          );
+
+end architecture;
