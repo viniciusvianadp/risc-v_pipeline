@@ -12,8 +12,12 @@ entity id_stage is
         readData1 : out bit_vector(63 downto 0);
         readData2 : out bit_vector(63 downto 0);
         writeData : in bit_vector(63 downto 0);
-        opcode : out bit_vector(6 downto 0);
-        instruct_extended : out bit_vector(63 downto 0)
+        id_ex_memRead : in bit;
+        id_ex_registerRd : in bit_vector(4 downto 0);
+        if_id_write : out bit;
+        pc_write : out bit;
+        instruct_extended : out bit_vector(63 downto 0);
+        id_ex_control_mux_o : out bit_vector(7 downto 0)
     );
 end entity;
 
@@ -39,15 +43,52 @@ architecture id_arc of id_stage is
           q1, q2:       out  bit_vector(word_s-1 downto 0)
         );
     end component regfile;
-    
+    component hazard_detection_unit is
+        port (
+            id_ex_memRead : in bit;
+            id_ex_registerRd : in bit_vector(4 downto 0);
+            if_id_rs1 : in bit_vector(4 downto 0);
+            if_id_rs2 : in bit_vector(4 downto 0);
+            if_id_write : out bit;
+            pc_write: out bit;
+            control_sel : out bit
+        );
+    end component;
+    component control_unit is
+        port (
+           -- To datapath
+           branch: out bit;
+           memRead: out bit;
+           memToReg: out bit;
+           aluOp: out bit_vector(1 downto 0);
+           memWrite: out bit;
+           aluSrc: out bit;
+           regWrite: out bit;
+           -- From datapath
+           opcode: in bit_vector(6 downto 0)
+        );
+    end component;
+    component mux2to1 is
+        generic(
+          size : natural := 64
+          );
+          port(
+              i0, i1: in bit_vector (size-1 downto 0);
+              o : out bit_vector (size-1 downto 0);
+              sel : in bit
+          );
+      end component;
+
+    signal control_sel : bit;
+    signal s_branch, s_memRead, s_memToReg, s_memWrite, s_aluSrc, s_regWrite : bit;
+    signal s_aluOp : bit_vector(1 downto 0);
+    signal id_ex_control_mux_i : bit_vector(7 downto 0);
+
   begin
 
      -------------------------------------------------------------------------
       -- STAGE 2: DECODE
       -------------------------------------------------------------------------
-      
-      -- Outputs
-      opcode <= if_id_imOut(6 downto 0);
 
       registerFile : regfile
           generic map(reg_n => 32, word_s => 64)
@@ -68,5 +109,42 @@ architecture id_arc of id_stage is
              i => if_id_imOut, 
              o => instruct_extended
           );
+
+      hazard_detection : hazard_detection_unit
+            port map(
+                id_ex_memRead => id_ex_memRead, 
+                id_ex_registerRd => id_ex_registerRd, 
+                if_id_rs1 => if_id_imOut(19 downto 15), 
+                if_id_rs2 => if_id_imOut(24 downto 20), 
+                if_id_write => if_id_write, 
+                pc_write => pc_write, 
+                control_sel => control_sel
+            );
+        
+      control : control_unit
+            port map(
+                branch => s_branch, 
+                memRead => s_memRead, 
+                memToReg => s_memToReg, 
+                aluOp => s_aluOp, 
+                memWrite => s_memWrite, 
+                aluSrc => s_aluSrc, 
+                regWrite => s_regWrite, 
+                opcode => if_id_imOut(6 downto 0)
+            );
+
+    -- control signals
+    id_ex_control_mux_i <= s_regWrite & s_memToReg & s_branch & s_memRead & s_memWrite & s_aluOp & s_aluSrc;
+
+    stall_mux: mux2to1
+      generic map(
+        size => 8
+      )
+      port map(
+        i0 => id_ex_control_mux_i,
+        i1 => "00000000",
+        o => id_ex_control_mux_o,
+        sel => control_sel
+      );
     
 end architecture;

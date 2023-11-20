@@ -10,13 +10,13 @@ entity ula1b_msb is
     end entity ula1b_msb;    
 
     architecture ulamsb_arc of ula1b_msb is
-        component mux4to1 is
+        component mux4to1_1bit is
             port(
                 i0, i1, i2, i3: in bit;
                 sel: in bit_vector(1 downto 0);
                 o: out bit
             );
-        end component mux4to1;
+        end component mux4to1_1bit;
 
         signal soma, and_op, or_op: bit;
         signal a_int, b_int: bit;
@@ -36,6 +36,6 @@ entity ula1b_msb is
                     ((not a_int) and b_int and (not Ci)) or ((not a_int) and (not b_int) and Ci); 
             Co <= (a_int and b_int) or (a_int and Ci) or (b_int and Ci);        
 
-            aluop: mux4to1
+            aluop: mux4to1_1bit
             port map(and_op, or_op, soma, b , operation, result);
         end architecture ulamsb_arc;

@@ -8,6 +8,7 @@ entity if_stage is
         clock : in bit;
         reset : in bit;
         pcBranch : in bit_vector(63 downto 0);
+        pcWrite : in bit;
         pcsrc : in bit;
         -- Outputs
         pcOut : out bit_vector(63 downto 0)
@@ -26,16 +27,16 @@ architecture if_arc of if_stage is
             sel : in bit
         );
     end component mux2to1;
-    component PC is
+    component reg is
         generic(
             size : natural := 32
         );
         port (
-            r, clk: in bit;
-            i : in bit_vector (size-1 downto 0);
-            o : out bit_vector (size-1 downto 0)
+          en, r, clk: in bit;
+          i : in bit_vector (size-1 downto 0);
+          o : out bit_vector (size-1 downto 0)
         );
-    end component PC;
+    end component reg;
     component alu is
         generic (
           size : natural := 64
@@ -87,11 +88,12 @@ architecture if_arc of if_stage is
         Co => open
      );
 
-    programCounter : PC 
+    programCounter : reg 
        generic map(size => 64)
        port map(
           r => reset, 
-          clk => clock, 
+          clk => clock,
+          en => pcWrite,
           i => PC_in, 
           o => PC_out
        );

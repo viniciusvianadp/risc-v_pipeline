@@ -1,6 +1,6 @@
-entity processor_uc is
+entity control_unit is
     port (
-       -- To processor_df
+       -- To datapath
        branch: out bit;
        memRead: out bit;
        memToReg: out bit;
@@ -8,12 +8,12 @@ entity processor_uc is
        memWrite: out bit;
        aluSrc: out bit;
        regWrite: out bit;
-       -- From processor_df
+       -- From datapath
        opcode: in bit_vector(6 downto 0)
     );
    end entity;
    
-   architecture processor_uc_arc of processor_uc is
+   architecture control_unit_arc of control_unit is
      begin
        aluOp <= "10" when opcode="0110011" else -- "add", "sub"
                 "00" when (opcode="0000011" or opcode="0100011") else -- "ld" or "sd"
@@ -38,4 +38,4 @@ entity processor_uc is
        branch <=  '0' when  (opcode="0110011" or opcode="0000011" or opcode="0100011") else -- "add", "sub" or "ld" or "sd"
                   '1' when opcode="1100011"; -- "beq
 
-   end architecture processor_uc_arc;
+   end architecture control_unit_arc;

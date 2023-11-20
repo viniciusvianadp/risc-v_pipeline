@@ -7,6 +7,14 @@ entity ex_stage is
         id_ex_control_ex : in bit_vector(2 downto 0);
         id_ex_aluCtl_inst : in bit_vector(3 downto 0);
         id_ex_PC_out : in bit_vector(63 downto 0);
+        ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
+        ex_mem_ula_result : in bit_vector(63 downto 0);
+        mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_regWrite : in bit;
+        mem_wb_writeData : in bit_vector(63 downto 0);
+        rs1 : in bit_vector(4 downto 0);
+        rs2 : in bit_vector(4 downto 0);
         -- outputs
         pcBranch : out bit_vector(63 downto 0);
         ula_result : out bit_vector(63 downto 0);
@@ -55,7 +63,31 @@ architecture ex_arc of ex_stage is
         func3: in bit_vector(2 downto 0)
         );
        end component alu_control;
+    component mux4to1 is
+      generic(
+        size : natural := 64
+      );
+      port(
+          i0, i1, i2, i3: in bit_vector (size-1 downto 0);
+          sel: in bit_vector(1 downto 0);
+          o: out bit_vector (size-1 downto 0)
+      );
+    end component mux4to1;
+    component forwarding_unit is
+      port(
+        ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
+        mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_regWrite : in bit;
+        rs1: in bit_vector(4 downto 0);
+        rs2: in bit_vector(4 downto 0);
+        forwardA: out bit_vector(1 downto 0);
+        forwardB: out bit_vector(1 downto 0)
+      );
+    end component forwarding_unit;
 
+       signal forwarding_aluA, forwarding_aluB : bit_vector(63 downto 0);
+       signal forwardA, forwardB : bit_vector(1 downto 0);
        signal aluB : bit_vector(63 downto 0);
        signal aluCtrl : bit_vector(3 downto 0);
        signal shiftleft_result : bit_vector(63 downto 0);
@@ -75,10 +107,48 @@ architecture ex_arc of ex_stage is
           sel => id_ex_control_ex(0)
        );
 
+      forwarding: forwarding_unit
+        port map(
+          ex_mem_registerRd => ex_mem_registerRd,
+          ex_mem_regWrite => ex_mem_regWrite,
+          mem_wb_registerRd => mem_wb_registerRd,
+          mem_wb_regWrite => mem_wb_regWrite,
+          rs1 => rs1,
+          rs2 => rs2,
+          forwardA => forwardA,
+          forwardB => forwardB
+       );
+
+      aluA_sel : mux4to1
+        generic map(
+          size => 64
+        )
+        port map(
+          i0 => id_ex_readData1,
+          i1 => mem_wb_writeData,
+          i2 => ex_mem_ula_result, 
+          i3 => (others => '0'),
+          sel => forwardA,
+          o => forwarding_aluA
+       );
+
+      aluB_sel : mux4to1
+        generic map(
+          size => 64
+        )
+        port map(
+          i0 => aluB,
+          i1 => mem_wb_writeData,
+          i2 => ex_mem_ula_result, 
+          i3 => (others => '0'),
+          sel => forwardB,
+          o => forwarding_aluB
+       );
+
       ula : alu
         port map(
-          A => id_ex_readData1, 
-          B => aluB, 
+          A => forwarding_aluA, 
+          B => forwarding_aluB, 
           F => ula_result, 
           S => aluCtrl, 
           Z => ula_zero, 
