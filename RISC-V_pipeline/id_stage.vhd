@@ -16,9 +16,8 @@ entity id_stage is
         id_ex_registerRd : in bit_vector(4 downto 0);
         if_id_write : out bit;
         pc_write : out bit;
-        control_sel : out bit;
-        opcode : out bit_vector(6 downto 0);
-        instruct_extended : out bit_vector(63 downto 0)
+        instruct_extended : out bit_vector(63 downto 0);
+        id_ex_control_mux_o : out bit_vector(7 downto 0)
     );
 end entity;
 
@@ -55,15 +54,40 @@ architecture id_arc of id_stage is
             control_sel : out bit;
         );
     end component;
+    component control_unit is
+        port (
+           -- To datapath
+           branch: out bit;
+           memRead: out bit;
+           memToReg: out bit;
+           aluOp: out bit_vector(1 downto 0);
+           memWrite: out bit;
+           aluSrc: out bit;
+           regWrite: out bit;
+           -- From datapath
+           opcode: in bit_vector(6 downto 0)
+        );
+    end component;
+    component mux2to1 is
+        generic(
+          size : natural := 64
+          );
+          port(
+              i0, i1: in bit_vector (size-1 downto 0);
+              o : out bit_vector (size-1 downto 0);
+              sel : in bit
+          );
+      end component;
+
+    signal control_sel : bit;
+    signal s_branch, s_memRead, s_memToReg, s_aluOp, s_memWrite, s_aluSrc, s_regWrite : bit;
+    signal id_ex_control_mux_i : bit_vector(7 downto 0);
 
   begin
 
      -------------------------------------------------------------------------
       -- STAGE 2: DECODE
       -------------------------------------------------------------------------
-      
-      -- Outputs
-      opcode <= if_id_imOut(6 downto 0);
 
       registerFile : regfile
           generic map(reg_n => 32, word_s => 64)
@@ -95,5 +119,31 @@ architecture id_arc of id_stage is
                 pc_write => pc_write, 
                 control_sel => control_sel
             );
+        
+      control : control_unit
+            port map(
+                branch => s_branch, 
+                memRead => s_memRead, 
+                memToReg => s_memToReg, 
+                aluOp => s_aluOp, 
+                memWrite => s_memWrite, 
+                aluSrc => s_aluSrc, 
+                regWrite => s_regWrite, 
+                opcode => if_id_imOut(6 downto 0)
+            );
+
+    -- control signals
+    id_ex_control_mux_i <= s_regWrite & s_memToReg & s_branch & s_memRead & s_memWrite & s_aluOp & s_aluSrc;
+
+    stall_mux: mux2to1
+      generic map(
+        size => 8
+      )
+      port map(
+        i0 => id_ex_control_mux_i,
+        i1 => "00000000",
+        o => id_ex_control_mux_o,
+        sel => control_sel
+      );
     
 end architecture;
