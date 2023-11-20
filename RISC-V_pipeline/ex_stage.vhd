@@ -8,8 +8,10 @@ entity ex_stage is
         id_ex_aluCtl_inst : in bit_vector(3 downto 0);
         id_ex_PC_out : in bit_vector(63 downto 0);
         ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
         ex_mem_ula_result : in bit_vector(63 downto 0);
         mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_regWrite : in bit;
         mem_wb_writeData : in bit_vector(63 downto 0);
         rs1 : in bit_vector(4 downto 0);
         rs2 : in bit_vector(4 downto 0);
@@ -71,7 +73,9 @@ architecture ex_arc of ex_stage is
     component forwarding_unit is
       port(
         ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
         mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_regWrite : in bit;
         rs1: in bit_vector(4 downto 0);
         rs2: in bit_vector(4 downto 0);
         forwardA: out bit_vector(1 downto 0);
@@ -103,7 +107,9 @@ architecture ex_arc of ex_stage is
       forwarding: forwarding_unit
         port map(
           ex_mem_registerRd => ex_mem_registerRd,
+          ex_mem_regWrite => ex_mem_regWrite,
           mem_wb_registerRd => mem_wb_registerRd,
+          mem_wb_regWrite => mem_wb_regWrite,
           rs1 => rs1,
           rs2 => rs2,
           forwardA => forwardA,
