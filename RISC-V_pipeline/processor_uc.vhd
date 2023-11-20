@@ -1,6 +1,6 @@
 entity processor_uc is
     port (
-       -- To processor_df
+       -- To df
        branch: out bit;
        memRead: out bit;
        memToReg: out bit;
@@ -8,7 +8,7 @@ entity processor_uc is
        memWrite: out bit;
        aluSrc: out bit;
        regWrite: out bit;
-       -- From processor_df
+       -- From df
        opcode: in bit_vector(6 downto 0)
     );
    end entity;

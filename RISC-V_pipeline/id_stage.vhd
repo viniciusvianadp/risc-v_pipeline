@@ -12,6 +12,11 @@ entity id_stage is
         readData1 : out bit_vector(63 downto 0);
         readData2 : out bit_vector(63 downto 0);
         writeData : in bit_vector(63 downto 0);
+        id_ex_memRead : in bit;
+        id_ex_registerRd : in bit_vector(4 downto 0);
+        if_id_write : out bit;
+        pc_write : out bit;
+        control_sel : out bit;
         opcode : out bit_vector(6 downto 0);
         instruct_extended : out bit_vector(63 downto 0)
     );
@@ -39,7 +44,18 @@ architecture id_arc of id_stage is
           q1, q2:       out  bit_vector(word_s-1 downto 0)
         );
     end component regfile;
-    
+    component hazard_detection_unit is
+        port (
+            id_ex_memRead : in bit;
+            id_ex_registerRd : in bit_vector(4 downto 0);
+            if_id_rs1 : in bit_vector(4 downto 0);
+            if_id_rs2 : in bit_vector(4 downto 0);
+            if_id_write : out bit;
+            pc_write: out bit;
+            control_sel : out bit;
+        );
+    end component;
+
   begin
 
      -------------------------------------------------------------------------
@@ -68,5 +84,16 @@ architecture id_arc of id_stage is
              i => if_id_imOut, 
              o => instruct_extended
           );
+
+      hazard_detection : hazard_detection_unit
+            port map(
+                id_ex_memRead => id_ex_memRead, 
+                id_ex_registerRd => id_ex_registerRd, 
+                if_id_rs1 => if_id_imOut(19 downto 15), 
+                if_id_rs2 => if_id_imOut(24 downto 20), 
+                if_id_write => if_id_write, 
+                pc_write => pc_write, 
+                control_sel => control_sel
+            );
     
 end architecture;

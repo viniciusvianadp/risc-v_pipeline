@@ -45,6 +45,7 @@ architecture processor_df_arc of processor_df is
         clock : in bit;
         reset : in bit;
         pcBranch : in bit_vector(63 downto 0);
+        pcWrite : in bit;
         pcsrc : in bit;
         -- Outputs
         pcOut : out bit_vector(63 downto 0)
@@ -60,6 +61,11 @@ architecture processor_df_arc of processor_df is
         readData1 : out bit_vector(63 downto 0);
         readData2 : out bit_vector(63 downto 0);
         writeData : in bit_vector(63 downto 0);
+        id_ex_memRead : in bit;
+        id_ex_registerRd : in bit_vector(4 downto 0);
+        if_id_write : out bit;
+        pc_write : out bit;
+        control_sel : out bit;
         opcode : out bit_vector(6 downto 0);
         instruct_extended : out bit_vector(63 downto 0)
     );
@@ -112,6 +118,16 @@ architecture processor_df_arc of processor_df is
           writeData : out bit_vector(63 downto 0)
       );
     end component;
+    component mux2to1 is
+      generic(
+        size : natural := 64
+        );
+        port(
+            i0, i1: in bit_vector (size-1 downto 0);
+        o : out bit_vector (size-1 downto 0);
+        sel : in bit
+        );
+    end component;
 
     signal readData1, readData2, writeData, instruct_extended, ula_result : bit_vector(63 downto 0);
     signal ula_zero: bit;
@@ -144,6 +160,9 @@ architecture processor_df_arc of processor_df is
     signal mem_wb_ula_result, mem_wb_dmOut: bit_vector(63 downto 0);
     signal mem_wb_writeReg: bit_vector(4 downto 0);
     signal mem_wb_regWrite, mem_wb_memToReg: bit;
+    -- hazard control unit
+    signal if_id_write, PC_write, control_sel: bit;
+    signal id_ex_control_mux_i, id_ex_control_mux_o: bit_vector(7 downto 0);
 
     begin
 
@@ -156,6 +175,7 @@ architecture processor_df_arc of processor_df is
           clock => clock,
           reset => reset,
           pcBranch => pcBranch,
+          pcWrite => PC_write,
           pcsrc => pcsrc,
           pcOut => PC_out
         );
@@ -176,7 +196,7 @@ architecture processor_df_arc of processor_df is
         size => 101
         )
        port map(
-        en => '1', 
+        en => if_id_write, 
         r => '0', 
         clk => clock, 
         i => if_id_reg_i, 
@@ -201,8 +221,27 @@ architecture processor_df_arc of processor_df is
           readData1 => readData1,
           readData2 => readData2,
           writeData => writeData,
+          id_ex_memRead => id_ex_control_mem(1),
+          id_ex_registerRd => id_ex_writeReg,
+          if_id_write => if_id_write,
+          pc_write => PC_write,
+          control_sel => control_sel,
           opcode => opcode,
           instruct_extended => instruct_extended
+        );
+
+      -- control signals
+      id_ex_control_mux_i <= regWrite & memToReg & branch & memRead & memWrite & aluOp & aluSrc;
+
+      stall_mux: mux2to1
+        generic map(
+          size => 8
+        )
+        port map(
+          i0 => '0' & '0' & '0' & '0' & '0' & '0' & '0' & '0',
+          i1 => "00000000",
+          o => id_ex_control_mux_o,
+          sel => control_sel
         );
 
       -------------------------------------------------------------------------
@@ -216,9 +255,9 @@ architecture processor_df_arc of processor_df is
       id_ex_reg_i(136 downto 73) <= readData2;
       id_ex_reg_i(200 downto 137) <= readData1;
       id_ex_reg_i(264 downto 201) <= if_id_PC_out;
-      id_ex_reg_i(267 downto 265) <= aluOp & aluSrc; 
-      id_ex_reg_i(270 downto 268) <= branch & memRead & memWrite;
-      id_ex_reg_i(272 downto 271) <= regWrite & memToReg;
+      id_ex_reg_i(267 downto 265) <= id_ex_control_mux_o(2 downto 0); 
+      id_ex_reg_i(270 downto 268) <= id_ex_control_mux_o(5 downto 3);
+      id_ex_reg_i(272 downto 271) <= id_ex_control_mux_o(7 downto 6);
 
       id_ex: reg
         generic map(
