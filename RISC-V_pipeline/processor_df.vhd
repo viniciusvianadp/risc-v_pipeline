@@ -73,6 +73,12 @@ architecture processor_df_arc of processor_df is
         id_ex_control_ex : in bit_vector(2 downto 0);
         id_ex_aluCtl_inst : in bit_vector(3 downto 0);
         id_ex_PC_out : in bit_vector(63 downto 0);
+        ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_ula_result : in bit_vector(63 downto 0);
+        mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_writeData : in bit_vector(63 downto 0);
+        rs1 : in bit_vector(4 downto 0);
+        rs2 : in bit_vector(4 downto 0);
         -- outputs
         pcBranch : out bit_vector(63 downto 0);
         ula_result : out bit_vector(63 downto 0);
@@ -248,6 +254,12 @@ architecture processor_df_arc of processor_df is
           id_ex_control_ex => id_ex_control_ex,
           id_ex_aluCtl_inst => id_ex_aluCtl_inst,
           id_ex_PC_out => id_ex_PC_out,
+          ex_mem_registerRd => ex_mem_writeReg,
+          ex_mem_ula_result => ex_mem_ula_result,
+          mem_wb_registerRd => mem_wb_writeReg,
+          mem_wb_writeData => writeData,
+          rs1 => id_ex_instruct_extended(19 downto 15),
+          rs2 => id_ex_instruct_extended(24 downto 20),
           -- outputs
           pcBranch => pcBranch,
           ula_result => ula_result,
