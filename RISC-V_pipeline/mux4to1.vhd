@@ -1,8 +1,11 @@
 entity mux4to1 is
+    generic(
+        size : natural := 64
+    );
     port(
-        i0, i1, i2, i3: in bit;
+        i0, i1, i2, i3: in bit_vector (size-1 downto 0);
         sel: in bit_vector(1 downto 0);
-        o: out bit
+        o: out bit_vector (size-1 downto 0)
     );
 end mux4to1;
 

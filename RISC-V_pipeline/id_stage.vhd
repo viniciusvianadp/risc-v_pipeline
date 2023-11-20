@@ -51,7 +51,7 @@ architecture id_arc of id_stage is
             if_id_rs2 : in bit_vector(4 downto 0);
             if_id_write : out bit;
             pc_write: out bit;
-            control_sel : out bit;
+            control_sel : out bit
         );
     end component;
     component control_unit is
@@ -80,7 +80,8 @@ architecture id_arc of id_stage is
       end component;
 
     signal control_sel : bit;
-    signal s_branch, s_memRead, s_memToReg, s_aluOp, s_memWrite, s_aluSrc, s_regWrite : bit;
+    signal s_branch, s_memRead, s_memToReg, s_memWrite, s_aluSrc, s_regWrite : bit;
+    signal s_aluOp : bit_vector(1 downto 0);
     signal id_ex_control_mux_i : bit_vector(7 downto 0);
 
   begin

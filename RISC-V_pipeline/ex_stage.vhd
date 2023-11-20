@@ -64,10 +64,13 @@ architecture ex_arc of ex_stage is
         );
        end component alu_control;
     component mux4to1 is
+      generic(
+        size : natural := 64
+      );
       port(
-        i0, i1, i2, i3: in bit;
-        sel: in bit_vector(1 downto 0);
-        o: out bit
+          i0, i1, i2, i3: in bit_vector (size-1 downto 0);
+          sel: in bit_vector(1 downto 0);
+          o: out bit_vector (size-1 downto 0)
       );
     end component mux4to1;
     component forwarding_unit is
@@ -117,21 +120,27 @@ architecture ex_arc of ex_stage is
        );
 
       aluA_sel : mux4to1
+        generic map(
+          size => 64
+        )
         port map(
           i0 => id_ex_readData1,
           i1 => mem_wb_writeData,
           i2 => ex_mem_ula_result, 
-          i3 => open,
+          i3 => (others => '0'),
           sel => forwardA,
           o => forwarding_aluA
        );
 
       aluB_sel : mux4to1
+        generic map(
+          size => 64
+        )
         port map(
           i0 => aluB,
           i1 => mem_wb_writeData,
           i2 => ex_mem_ula_result, 
-          i3 => open,
+          i3 => (others => '0'),
           sel => forwardB,
           o => forwarding_aluB
        );

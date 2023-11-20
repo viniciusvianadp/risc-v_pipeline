@@ -204,9 +204,7 @@ architecture structural of processor is
           id_ex_registerRd => id_ex_writeReg,
           if_id_write => if_id_write,
           pc_write => PC_write,
-          control_sel => control_sel,
-          opcode => opcode,
-          instruct_extended => instruct_extended
+          instruct_extended => instruct_extended,
           id_ex_control_mux_o => id_ex_control_mux_o
         );
 

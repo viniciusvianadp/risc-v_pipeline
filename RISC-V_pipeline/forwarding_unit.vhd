@@ -15,19 +15,19 @@ architecture behavioral of forwarding_unit is
 begin
     process(ex_mem_regWrite, ex_mem_registerRd, mem_wb_registerRd, mem_wb_regWrite, rs1, rs2)
     begin
-        if (ex_mem_regWrite and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs1) then
+        if (ex_mem_regWrite = '1' and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs1) then
             forwardA <= "10";
-        elsif (mem_wb_regWrite and mem_wb_registerRd /= "00000" and mem_wb_registerRd = rs1) and 
-              not(ex_mem_regWrite and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs1) then
+        elsif (mem_wb_regWrite = '1' and mem_wb_registerRd /= "00000" and mem_wb_registerRd = rs1) and 
+              not(ex_mem_regWrite = '1' and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs1) then
             forwardA <= "01";
         else
             forwardA <= "00";
         end if;
 
-        if (ex_mem_regWrite and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs2) then
+        if (ex_mem_regWrite = '1' and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs2) then
             forwardB <= "10";
-        elsif (mem_wb_regWrite and mem_wb_registerRd /= "00000" and mem_wb_registerRd = rs2) and
-              not(ex_mem_regWrite and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs2) then
+        elsif (mem_wb_regWrite = '1' and mem_wb_registerRd /= "00000" and mem_wb_registerRd = rs2) and
+              not(ex_mem_regWrite = '1' and ex_mem_registerRd /= "00000" and ex_mem_registerRd = rs2) then
             forwardB <= "01";
         else
             forwardB <= "00";
