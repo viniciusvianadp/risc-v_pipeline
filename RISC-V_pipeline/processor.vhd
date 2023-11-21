@@ -48,6 +48,7 @@ architecture structural of processor is
         mem_wb_regWrite : in bit;
         mem_wb_writeReg : in bit_vector(4 downto 0);
         if_id_imOut : in bit_vector(31 downto 0);
+        if_id_PC_out : in bit_vector(63 downto 0);
         readData1 : out bit_vector(63 downto 0);
         readData2 : out bit_vector(63 downto 0);
         writeData : in bit_vector(63 downto 0);
@@ -55,6 +56,8 @@ architecture structural of processor is
         id_ex_registerRd : in bit_vector(4 downto 0);
         if_id_write : out bit;
         pc_write : out bit;
+        pcBranch : out bit_vector(63 downto 0);
+        pcSrc : out bit;
         instruct_extended : out bit_vector(63 downto 0);
         id_ex_control_mux_o : out bit_vector(7 downto 0)
     );
@@ -67,7 +70,6 @@ architecture structural of processor is
         id_ex_instruct_extended : in bit_vector(63 downto 0);
         id_ex_control_ex : in bit_vector(2 downto 0);
         id_ex_aluCtl_inst : in bit_vector(3 downto 0);
-        id_ex_PC_out : in bit_vector(63 downto 0);
         ex_mem_registerRd : in bit_vector(4 downto 0);
         ex_mem_regWrite : in bit;
         ex_mem_ula_result : in bit_vector(63 downto 0);
@@ -77,20 +79,16 @@ architecture structural of processor is
         rs1 : in bit_vector(4 downto 0);
         rs2 : in bit_vector(4 downto 0);
         -- outputs
-        pcBranch : out bit_vector(63 downto 0);
-        ula_result : out bit_vector(63 downto 0);
-        ula_zero : out bit
+        ula_result : out bit_vector(63 downto 0)
     );
     end component ex_stage;
     component mem_stage is
       port(
           -- Inputs
-          ex_mem_zero : in bit;
           ex_mem_control_mem : in bit_vector(2 downto 0);
           ex_mem_ula_result : in bit_vector(63 downto 0);
           ex_mem_writeData : in bit_vector(63 downto 0);
           -- Outputs
-          pcsrc : out bit;
           dmMemRead : out bit;
           dmMemWrite : out bit;
           dmAddr : out bit_vector(63 downto 0);
@@ -121,15 +119,15 @@ architecture structural of processor is
     signal if_id_imOut: bit_vector(31 downto 0);
     signal if_id_PC_out: bit_vector(63 downto 0);
     -- ID/EX
-    signal id_ex_reg_i, id_ex_reg_o: bit_vector(272 downto 0);
-    signal id_ex_instruct_extended, id_ex_readData2, id_ex_readData1, id_ex_PC_out: bit_vector(63 downto 0);
+    signal id_ex_reg_i, id_ex_reg_o: bit_vector(208 downto 0);
+    signal id_ex_instruct_extended, id_ex_readData2, id_ex_readData1: bit_vector(63 downto 0);
     signal id_ex_writeReg: bit_vector(4 downto 0);
     signal id_ex_aluCtl_inst: bit_vector(3 downto 0);
     signal id_ex_control_ex, id_ex_control_mem: bit_vector(2 downto 0);
     signal id_ex_control_wb: bit_vector(1 downto 0);
     -- EX/MEM
-    signal ex_mem_reg_i, ex_mem_reg_o: bit_vector(202 downto 0);
-    signal ex_mem_writeData, ex_mem_ula_result, ex_mem_pcBranch: bit_vector(63 downto 0);
+    signal ex_mem_reg_i, ex_mem_reg_o: bit_vector(138 downto 0);
+    signal ex_mem_writeData, ex_mem_ula_result: bit_vector(63 downto 0);
     signal ex_mem_zero: bit;
     signal ex_mem_writeReg: bit_vector(4 downto 0);
     signal ex_mem_control_mem: bit_vector(2 downto 0);
@@ -197,6 +195,7 @@ architecture structural of processor is
           mem_wb_regWrite => mem_wb_regWrite,
           mem_wb_writeReg => mem_wb_writeReg,
           if_id_imOut => if_id_imOut,
+          if_id_PC_out => if_id_PC_out,
           readData1 => readData1,
           readData2 => readData2,
           writeData => writeData,
@@ -204,6 +203,8 @@ architecture structural of processor is
           id_ex_registerRd => id_ex_writeReg,
           if_id_write => if_id_write,
           pc_write => PC_write,
+          pcBranch => pcBranch,
+          pcSrc => pcsrc,
           instruct_extended => instruct_extended,
           id_ex_control_mux_o => id_ex_control_mux_o
         );
@@ -218,14 +219,13 @@ architecture structural of processor is
       id_ex_reg_i(72 downto 9) <= instruct_extended;
       id_ex_reg_i(136 downto 73) <= readData2;
       id_ex_reg_i(200 downto 137) <= readData1;
-      id_ex_reg_i(264 downto 201) <= if_id_PC_out;
-      id_ex_reg_i(267 downto 265) <= id_ex_control_mux_o(2 downto 0); 
-      id_ex_reg_i(270 downto 268) <= id_ex_control_mux_o(5 downto 3);
-      id_ex_reg_i(272 downto 271) <= id_ex_control_mux_o(7 downto 6);
+      id_ex_reg_i(203 downto 201) <= id_ex_control_mux_o(2 downto 0); 
+      id_ex_reg_i(206 downto 204) <= id_ex_control_mux_o(5 downto 3);
+      id_ex_reg_i(208 downto 207) <= id_ex_control_mux_o(7 downto 6);
 
       id_ex: reg
         generic map(
-          size => 273
+          size => 209
         )
         port map(
           en => '1', 
@@ -241,10 +241,9 @@ architecture structural of processor is
         id_ex_instruct_extended <= id_ex_reg_o(72 downto 9);
         id_ex_readData2 <= id_ex_reg_o(136 downto 73);
         id_ex_readData1 <= id_ex_reg_o(200 downto 137);
-        id_ex_PC_out <= id_ex_reg_o(264 downto 201);
-        id_ex_control_ex <= id_ex_reg_o(267 downto 265);
-        id_ex_control_mem <= id_ex_reg_o(270 downto 268);
-        id_ex_control_wb <= id_ex_reg_o(272 downto 271);
+        id_ex_control_ex <= id_ex_reg_o(203 downto 201);
+        id_ex_control_mem <= id_ex_reg_o(206 downto 204);
+        id_ex_control_wb <= id_ex_reg_o(208 downto 207);
 
       -------------------------------------------------------------------------
       -- STAGE 3: EXECUTE
@@ -258,7 +257,6 @@ architecture structural of processor is
           id_ex_instruct_extended => id_ex_instruct_extended,
           id_ex_control_ex => id_ex_control_ex,
           id_ex_aluCtl_inst => id_ex_aluCtl_inst,
-          id_ex_PC_out => id_ex_PC_out,
           ex_mem_registerRd => ex_mem_writeReg,
           ex_mem_regWrite => ex_mem_control_wb(1),
           ex_mem_ula_result => ex_mem_ula_result,
@@ -268,9 +266,7 @@ architecture structural of processor is
           rs1 => id_ex_instruct_extended(19 downto 15),
           rs2 => id_ex_instruct_extended(24 downto 20),
           -- outputs
-          pcBranch => pcBranch,
-          ula_result => ula_result,
-          ula_zero => ula_zero
+          ula_result => ula_result
         );
 
       -------------------------------------------------------------------------
@@ -281,14 +277,12 @@ architecture structural of processor is
       ex_mem_reg_i(4 downto 0) <= id_ex_writeReg;
       ex_mem_reg_i(68 downto 5) <= id_ex_readData2;
       ex_mem_reg_i(132 downto 69) <= ula_result;
-      ex_mem_reg_i(133) <= ula_zero;
-      ex_mem_reg_i(197 downto 134) <= pcBranch;
-      ex_mem_reg_i(200 downto 198) <= id_ex_control_mem;
-      ex_mem_reg_i(202 downto 201) <= id_ex_control_wb;
+      ex_mem_reg_i(135 downto 133) <= id_ex_control_mem;
+      ex_mem_reg_i(137 downto 136) <= id_ex_control_wb;
 
       ex_mem: reg
         generic map(
-          size => 203
+          size => 139
         )
         port map(
           en => '1', 
@@ -302,10 +296,8 @@ architecture structural of processor is
         ex_mem_writeReg <= ex_mem_reg_o(4 downto 0);
         ex_mem_writeData <= ex_mem_reg_o(68 downto 5);
         ex_mem_ula_result <= ex_mem_reg_o(132 downto 69);
-        ex_mem_zero <= ex_mem_reg_o(133);
-        ex_mem_pcBranch <= ex_mem_reg_o(197 downto 134);
-        ex_mem_control_mem <= ex_mem_reg_o(200 downto 198);
-        ex_mem_control_wb <= ex_mem_reg_o(202 downto 201);
+        ex_mem_control_mem <= ex_mem_reg_o(135 downto 133);
+        ex_mem_control_wb <= ex_mem_reg_o(137 downto 136);
 
       -------------------------------------------------------------------------
       -- STAGE 4: MEMORY
@@ -314,18 +306,15 @@ architecture structural of processor is
       memory: mem_stage
         port map(
           -- Inputs
-          ex_mem_zero => ex_mem_zero,
           ex_mem_control_mem => ex_mem_control_mem,
           ex_mem_ula_result => ex_mem_ula_result,
           ex_mem_writeData => ex_mem_writeData,
           -- Outputs
-          pcsrc => pcsrc,
           dmMemRead => dmMemRead,
           dmMemWrite => dmMemWrite,
           dmAddr => dmAddr,
           dmIn => dmIn
         );
-      -- ex_mem_pcBranch goes to pcsrc mux2to1
 
       -------------------------------------------------------------------------
       -- MEM/WB
