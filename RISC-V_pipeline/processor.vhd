@@ -174,7 +174,7 @@ architecture structural of processor is
         )
        port map(
         en => if_id_write, 
-        r => '0', 
+        r => pcsrc, -- equivalent to IF.Flush 
         clk => clock, 
         i => if_id_reg_i, 
         o => if_id_reg_o

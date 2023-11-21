@@ -214,7 +214,7 @@ architecture id_arc of id_stage is
       );
 
     -- AND
-    pcSrc <= s_zero and s_branch;
+    pcSrc <= s_zero and id_ex_control_mux_o(5);
     
 
     -- Outputs
