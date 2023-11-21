@@ -9,6 +9,7 @@ entity id_stage is
         mem_wb_regWrite : in bit;
         mem_wb_writeReg : in bit_vector(4 downto 0);
         if_id_imOut : in bit_vector(31 downto 0);
+        if_id_PC_out : in bit_vector(63 downto 0);
         readData1 : out bit_vector(63 downto 0);
         readData2 : out bit_vector(63 downto 0);
         writeData : in bit_vector(63 downto 0);
@@ -16,6 +17,8 @@ entity id_stage is
         id_ex_registerRd : in bit_vector(4 downto 0);
         if_id_write : out bit;
         pc_write : out bit;
+        pcBranch : out bit_vector(63 downto 0);
+        pcSrc : out bit;
         instruct_extended : out bit_vector(63 downto 0);
         id_ex_control_mux_o : out bit_vector(7 downto 0)
     );
@@ -78,11 +81,46 @@ architecture id_arc of id_stage is
               sel : in bit
           );
       end component;
+    component alu is
+        generic (
+          size : natural := 64
+        );
+        port (
+          A, B : in  bit_vector(size-1 downto 0); -- inputs
+          F    : out bit_vector(size-1 downto 0); -- output
+          S    : in  bit_vector(3 downto 0); -- op selection
+          Z    : out bit; -- zero flag
+          Ov   : out bit; -- overflow flag
+          Co   : out bit  -- carry out 
+        );
+    end component alu;
+    component shiftleft1 is
+        generic(
+          ws: natural := 64); -- word size
+        port(
+          i: in  bit_vector(ws-1 downto 0); -- input
+          o: out bit_vector(ws-1 downto 0)  -- output
+        );
+    end component shiftleft1;
+    component equality_checker is
+        generic (
+            size : positive := 2
+        );
+        port (
+            input1 : in  bit_vector(size-1 downto 0);
+            input2 : in  bit_vector(size-1 downto 0);
+            result : out bit
+        );
+    end component equality_checker;
 
     signal control_sel : bit;
     signal s_branch, s_memRead, s_memToReg, s_memWrite, s_aluSrc, s_regWrite : bit;
     signal s_aluOp : bit_vector(1 downto 0);
     signal id_ex_control_mux_i : bit_vector(7 downto 0);
+    signal s_instruct_extended : bit_vector(63 downto 0);
+    signal shiftleft_result : bit_vector(63 downto 0);
+    signal s_readData1, s_readData2 : bit_vector(63 downto 0);
+    signal s_zero : bit;
 
   begin
 
@@ -100,14 +138,14 @@ architecture id_arc of id_stage is
             rr2 => if_id_imOut(24 downto 20), 
             wr => mem_wb_writeReg, 
             d => writeData, 
-            q1 => readData1, 
-            q2 => readData2
+            q1 => s_readData1, 
+            q2 => s_readData2
           );
 
       signExtension_unit : signExtend
           port map(
              i => if_id_imOut, 
-             o => instruct_extended
+             o => s_instruct_extended
           );
 
       hazard_detection : hazard_detection_unit
@@ -146,5 +184,41 @@ architecture id_arc of id_stage is
         o => id_ex_control_mux_o,
         sel => control_sel
       );
+
+    somador_PCbranch : alu
+      port map(
+        A => if_id_PC_out, 
+        B => shiftleft_result, 
+        F => pcBranch, 
+        S => "0010", -- add
+        Z => open,
+        Ov => open,
+        Co => open
+     );
+
+    shift_left : shiftleft1
+      generic map(ws => 64)
+      port map(
+        i => s_instruct_extended, 
+        o => shiftleft_result
+    );
+
+    equality : equality_checker
+      generic map(
+        size => 64
+      )
+      port map(
+        input1 => s_readData1, 
+        input2 => s_readData2, 
+        result => s_zero
+      );
+
+    -- AND
+    pcSrc <= s_zero and s_branch;
     
+
+    -- Outputs
+    instruct_extended <= s_instruct_extended;
+    readData1 <= s_readData1;
+    readData2 <= s_readData2;
 end architecture;

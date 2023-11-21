@@ -6,7 +6,6 @@ entity ex_stage is
         id_ex_instruct_extended : in bit_vector(63 downto 0);
         id_ex_control_ex : in bit_vector(2 downto 0);
         id_ex_aluCtl_inst : in bit_vector(3 downto 0);
-        id_ex_PC_out : in bit_vector(63 downto 0);
         ex_mem_registerRd : in bit_vector(4 downto 0);
         ex_mem_regWrite : in bit;
         ex_mem_ula_result : in bit_vector(63 downto 0);
@@ -16,9 +15,7 @@ entity ex_stage is
         rs1 : in bit_vector(4 downto 0);
         rs2 : in bit_vector(4 downto 0);
         -- outputs
-        pcBranch : out bit_vector(63 downto 0);
-        ula_result : out bit_vector(63 downto 0);
-        ula_zero : out bit
+        ula_result : out bit_vector(63 downto 0)
     );
 end entity;
 
@@ -47,14 +44,6 @@ architecture ex_arc of ex_stage is
           Co   : out bit  -- carry out 
         );
     end component alu;
-    component shiftleft1 is
-        generic(
-          ws: natural := 64); -- word size
-        port(
-          i: in  bit_vector(ws-1 downto 0); -- input
-          o: out bit_vector(ws-1 downto 0)  -- output
-        );
-    end component shiftleft1;
     component alu_control is
         port(
         aluOp: in bit_vector(1 downto 0);
@@ -90,7 +79,6 @@ architecture ex_arc of ex_stage is
        signal forwardA, forwardB : bit_vector(1 downto 0);
        signal aluB : bit_vector(63 downto 0);
        signal aluCtrl : bit_vector(3 downto 0);
-       signal shiftleft_result : bit_vector(63 downto 0);
 
   begin
      
@@ -151,30 +139,12 @@ architecture ex_arc of ex_stage is
           B => forwarding_aluB, 
           F => ula_result, 
           S => aluCtrl, 
-          Z => ula_zero, 
+          Z => open, 
           Ov => open, 
           Co => open
        );
 
-       somador_PCbranch : alu
-          port map(
-            A => id_ex_PC_out, 
-            B => shiftleft_result, 
-            F => pcBranch, 
-            S => "0010", -- add
-            Z => open,
-            Ov => open,
-            Co => open
-         );
-
-        shift_left : shiftleft1
-          generic map(ws => 64)
-          port map(
-            i => id_ex_instruct_extended, 
-            o => shiftleft_result
-        );
-
-        alucontrol_uc: alu_control
+      alucontrol_uc: alu_control
          port map(
           aluOp => id_ex_control_ex(2 downto 1), 
           aluCtrl => aluCtrl, 
