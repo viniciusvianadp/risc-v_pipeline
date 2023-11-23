@@ -15,27 +15,27 @@ entity processor_uc is
    
    architecture processor_uc_arc of processor_uc is
      begin
-       aluOp <= "10" when opcode="0110011" else -- "add", "sub"
+       aluOp <= "10" when opcode="0110011" else -- R-type
                 "00" when (opcode="0000011" or opcode="0100011") else -- "ld" or "sd"
                 "01" when opcode="1100011"; -- "beq"
 
-       aluSrc <= '0' when (opcode="0110011" or opcode="1100011") else -- "add", "sub" or "beq"
+       aluSrc <= '0' when (opcode="0110011" or opcode="1100011") else -- R-type or "beq"
                  '1' when (opcode="0000011" or opcode="0100011"); -- "ld" or "sd"
 
-       memToReg <= '0' when opcode="0110011" else -- "add", "sub"
+       memToReg <= '0' when opcode="0110011" else -- R-type
                    '1' when opcode="0000011"; -- "ld"
                    -- 'X' when "sd" or "beq"
 
-       regWrite <= '1' when (opcode="0110011" or opcode="0000011") else -- "add", "sub" or "ld"
+       regWrite <= '1' when (opcode="0110011" or opcode="0000011") else -- R-type or "ld"
                    '0' when (opcode="0100011" or opcode="1100011"); -- "sd" or "beq"
 
        memRead <= '1' when opcode="0000011" else -- "ld"
-                  '0' when (opcode="0110011" or opcode="0100011" or opcode="1100011"); -- "add", "sub" or "sd" or "beq"
+                  '0' when (opcode="0110011" or opcode="0100011" or opcode="1100011"); -- R-type or "sd" or "beq"
 
-       memWrite <= '0' when (opcode="0110011" or opcode="0000011" or opcode="1100011") else -- "add", "sub" or "ld" or "beq"
+       memWrite <= '0' when (opcode="0110011" or opcode="0000011" or opcode="1100011") else -- R-type or "ld" or "beq"
                    '1' when opcode="0100011"; -- "sd"
 
-       branch <=  '0' when  (opcode="0110011" or opcode="0000011" or opcode="0100011") else -- "add", "sub" or "ld" or "sd"
+       branch <=  '0' when  (opcode="0110011" or opcode="0000011" or opcode="0100011") else -- R-type or "ld" or "sd"
                   '1' when opcode="1100011"; -- "beq
 
    end architecture processor_uc_arc;
