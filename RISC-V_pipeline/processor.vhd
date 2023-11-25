@@ -115,7 +115,7 @@ architecture structural of processor is
     -- Pipeline registers
     ---------------------
     -- IF/ID
-    signal if_id_reg_i, if_id_reg_o: bit_vector(100 downto 0);
+    signal if_id_reg_i, if_id_reg_o: bit_vector(95 downto 0);
     signal if_id_imOut: bit_vector(31 downto 0);
     signal if_id_PC_out: bit_vector(63 downto 0);
     -- ID/EX
@@ -126,7 +126,7 @@ architecture structural of processor is
     signal id_ex_control_ex, id_ex_control_mem: bit_vector(2 downto 0);
     signal id_ex_control_wb: bit_vector(1 downto 0);
     -- EX/MEM
-    signal ex_mem_reg_i, ex_mem_reg_o: bit_vector(138 downto 0);
+    signal ex_mem_reg_i, ex_mem_reg_o: bit_vector(137 downto 0);
     signal ex_mem_writeData, ex_mem_ula_result: bit_vector(63 downto 0);
     signal ex_mem_zero: bit;
     signal ex_mem_writeReg: bit_vector(4 downto 0);
@@ -170,11 +170,11 @@ architecture structural of processor is
 
       if_id: reg
        generic map(
-        size => 101
+        size => 96
         )
        port map(
         en => if_id_write, 
-        r => '0', 
+        r => pcsrc, -- equivalent to IF.Flush 
         clk => clock, 
         i => if_id_reg_i, 
         o => if_id_reg_o
@@ -282,7 +282,7 @@ architecture structural of processor is
 
       ex_mem: reg
         generic map(
-          size => 139
+          size => 138
         )
         port map(
           en => '1', 
