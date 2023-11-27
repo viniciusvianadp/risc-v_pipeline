@@ -6,8 +6,16 @@ entity id_stage is
     port(
         clock : in bit;
         reset : in bit;
+        -- possible r1, r2 bypasses
+        mem_wb_writeData : in bit_vector(63 downto 0);
+        ex_mem_ula_result : in bit_vector(63 downto 0);
+        -- to forwarding unit and/or hazard detection unit
+        ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
+        ex_mem_memRead  : in bit;
         mem_wb_regWrite : in bit;
         mem_wb_writeReg : in bit_vector(4 downto 0);
+        --
         if_id_imOut : in bit_vector(31 downto 0);
         if_id_PC_out : in bit_vector(63 downto 0);
         readData1 : out bit_vector(63 downto 0);
@@ -48,13 +56,16 @@ architecture id_arc of id_stage is
     end component regfile;
     component hazard_detection_unit is
         port (
-            id_ex_memRead : in bit;
-            id_ex_registerRd : in bit_vector(4 downto 0);
-            if_id_rs1 : in bit_vector(4 downto 0);
-            if_id_rs2 : in bit_vector(4 downto 0);
-            if_id_write : out bit;
-            pc_write: out bit;
-            control_sel : out bit
+          id_ex_memRead : in bit;
+          id_ex_registerRd : in bit_vector(4 downto 0);
+          if_id_rs1 : in bit_vector(4 downto 0);
+          if_id_rs2 : in bit_vector(4 downto 0);
+          if_id_opcode : in bit_vector(6 downto 0);
+          ex_mem_memRead : in bit;
+          ex_mem_registerRd : in bit_vector(4 downto 0);
+          if_id_write : out bit;
+          pc_write: out bit;
+          control_sel : out bit
         );
     end component;
     component control_unit is
@@ -112,6 +123,28 @@ architecture id_arc of id_stage is
             result : out bit
         );
     end component equality_checker;
+    component forwarding_unit is
+      port(
+        ex_mem_registerRd : in bit_vector(4 downto 0);
+        ex_mem_regWrite : in bit;
+        mem_wb_registerRd : in bit_vector(4 downto 0);
+        mem_wb_regWrite : in bit;
+        rs1: in bit_vector(4 downto 0);
+        rs2: in bit_vector(4 downto 0);
+        forwardA: out bit_vector(1 downto 0);
+        forwardB: out bit_vector(1 downto 0)
+      );
+    end component forwarding_unit;
+    component mux4to1 is
+      generic(
+        size : natural := 64
+      );
+      port(
+          i0, i1, i2, i3: in bit_vector (size-1 downto 0);
+          sel: in bit_vector(1 downto 0);
+          o: out bit_vector (size-1 downto 0)
+      );
+    end component mux4to1;
 
     signal control_sel : bit;
     signal s_branch, s_memRead, s_memToReg, s_memWrite, s_aluSrc, s_regWrite : bit;
@@ -121,6 +154,9 @@ architecture id_arc of id_stage is
     signal shiftleft_result : bit_vector(63 downto 0);
     signal s_readData1, s_readData2 : bit_vector(63 downto 0);
     signal s_zero : bit;
+    signal forwardA, forwardB : bit_vector(1 downto 0);
+    signal forwarding_rr1, forwarding_rr2 : bit_vector(63 downto 0);
+    signal s_id_ex_control_mux_o : bit_vector(7 downto 0);
 
   begin
 
@@ -150,6 +186,9 @@ architecture id_arc of id_stage is
 
       hazard_detection : hazard_detection_unit
             port map(
+                ex_mem_memRead => ex_mem_memRead,
+                ex_mem_registerRd => ex_mem_registerRd,
+                if_id_opcode => if_id_imOut(6 downto 0),
                 id_ex_memRead => id_ex_memRead, 
                 id_ex_registerRd => id_ex_registerRd, 
                 if_id_rs1 => if_id_imOut(19 downto 15), 
@@ -181,7 +220,7 @@ architecture id_arc of id_stage is
       port map(
         i0 => id_ex_control_mux_i,
         i1 => "00000000",
-        o => id_ex_control_mux_o,
+        o => s_id_ex_control_mux_o,
         sel => control_sel
       );
 
@@ -214,11 +253,50 @@ architecture id_arc of id_stage is
       );
 
     -- AND
-    pcSrc <= s_zero and id_ex_control_mux_o(5);
+    pcSrc <= s_zero and s_id_ex_control_mux_o(5);
     
+    -- forwarding unit
+    forwarding: forwarding_unit
+        port map(
+          ex_mem_registerRd => ex_mem_registerRd,
+          ex_mem_regWrite => ex_mem_regWrite,
+          mem_wb_registerRd => mem_wb_writeReg,
+          mem_wb_regWrite => mem_wb_regWrite,
+          rs1 => if_id_imOut(19 downto 15),
+          rs2 => if_id_imOut(24 downto 20),
+          forwardA => forwardA,
+          forwardB => forwardB
+       );
+
+      rr1_sel : mux4to1
+        generic map(
+          size => 64
+        )
+        port map(
+          i0 => s_readData1,
+          i1 => mem_wb_writeData,
+          i2 => ex_mem_ula_result, 
+          i3 => (others => '0'),
+          sel => forwardA,
+          o => forwarding_rr1
+       );
+
+      rr2_sel : mux4to1
+        generic map(
+          size => 64
+        )
+        port map(
+          i0 => s_readData2,
+          i1 => mem_wb_writeData,
+          i2 => ex_mem_ula_result, 
+          i3 => (others => '0'),
+          sel => forwardB,
+          o => forwarding_rr2
+       );
 
     -- Outputs
     instruct_extended <= s_instruct_extended;
-    readData1 <= s_readData1;
-    readData2 <= s_readData2;
+    readData1 <= forwarding_rr1;
+    readData2 <= forwarding_rr2;
+    id_ex_control_mux_o <= s_id_ex_control_mux_o;
 end architecture;

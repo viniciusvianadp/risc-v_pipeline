@@ -11,9 +11,9 @@ entity equality_checker is
     );
 end equality_checker;
 
-architecture Behavioral of equality_checker is
+architecture behavioral of equality_checker is
 begin
-    process
+    process(input1, input2)
         variable xor_result : bit_vector(size-1 downto 0);
         variable or_result : bit := '0';
     begin
@@ -32,4 +32,4 @@ begin
         result <= not(or_result);
 
     end process;
-end Behavioral;
+end behavioral;
