@@ -247,8 +247,8 @@ architecture id_arc of id_stage is
         size => 64
       )
       port map(
-        input1 => s_readData1, 
-        input2 => s_readData2, 
+        input1 => forwarding_rr1, 
+        input2 => forwarding_rr2, 
         result => s_zero
       );
 
