@@ -48,9 +48,10 @@ architecture structural of processor is
         -- possible r1, r2 bypasses
         mem_wb_writeData : in bit_vector(63 downto 0);
         ex_mem_ula_result : in bit_vector(63 downto 0);
-        -- to forwarding unit
+        -- to forwarding unit and/or hazard detection unit
         ex_mem_registerRd : in bit_vector(4 downto 0);
         ex_mem_regWrite : in bit;
+        ex_mem_memRead  : in bit;
         mem_wb_regWrite : in bit;
         mem_wb_writeReg : in bit_vector(4 downto 0);
         --
@@ -199,10 +200,11 @@ architecture structural of processor is
         port map(
           clock => clock,
           reset => reset,
-          mem_wb_writeData => mem_wb_writeData,
+          mem_wb_writeData => writeData,
           ex_mem_ula_result => ex_mem_ula_result,
           ex_mem_registerRd => ex_mem_writeReg,
           ex_mem_regWrite => ex_mem_control_wb(1),
+          ex_mem_memRead  => ex_mem_control_mem(1),
           mem_wb_regWrite => mem_wb_regWrite,
           mem_wb_writeReg => mem_wb_writeReg,
           if_id_imOut => if_id_imOut,
