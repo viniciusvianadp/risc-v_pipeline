@@ -11,15 +11,15 @@ entity data_ram is
 end data_ram;
 
 architecture Behavioral of data_ram is
-  type store_data is array (0 to 32) of bit_vector(63 downto 0);
+  type store_data is array (0 to (2**10) - 1) of bit_vector(63 downto 0);
    signal dt_ram: store_data := (
-    to_bit_vector(5, 64), --5
-    to_bit_vector(1, 64), --1
-    to_bit_vector(10, 64), --a
-    to_bit_vector(255, 64), --ff
-    to_bit_vector(9, 64), --9
-    to_bit_vector(7, 64), --7
-    to_bit_vector(14, 64), --e
+    0 => to_bit_vector(5, 64), --5
+    8 => to_bit_vector(1, 64), --1
+    16 => to_bit_vector(10, 64), --a
+    24 => to_bit_vector(255, 64), --ff
+    32 => to_bit_vector(9, 64), --9
+    40 => to_bit_vector(7, 64), --7
+    48 => to_bit_vector(14, 64), --e
     others => (others => '0')
     );
 begin
