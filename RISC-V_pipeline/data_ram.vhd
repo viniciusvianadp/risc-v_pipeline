@@ -3,7 +3,8 @@ use IEEE.numeric_bit.all;
 use ieee.numeric_bit_unsigned.all;
 entity data_ram is
     Port ( I_clk : in  bit;
-           I_we : in  bit;
+           I_write : in  bit;
+           I_read : in bit;
            I_addr : in  bit_VECTOR (63 downto 0);
            I_data : in  bit_VECTOR (63 downto 0);
            O_data : out  bit_VECTOR (63 downto 0)
@@ -26,10 +27,11 @@ begin
 
   process (I_clk)
   begin
-    if rising_edge(I_clk) then
-      if (I_we = '1') then
+    if (I_clk'event and (I_clk = '1' or I_clk = '0')) then
+      if (I_write = '1') then
         dt_ram(to_integer(unsigned(I_addr(63 downto 0)))) <= I_data;
-      else
+      end if;
+      if (I_read = '1') then
         O_data <= dt_ram(to_integer(unsigned(I_addr(63 downto 0))));
       end if;
     end if;
