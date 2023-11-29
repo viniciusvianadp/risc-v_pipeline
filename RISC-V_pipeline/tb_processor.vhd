@@ -33,7 +33,8 @@ ARCHITECTURE testbench OF tb_processor IS
 
     component data_ram is
         Port ( I_clk : in  bit;
-               I_we : in  bit;
+               I_write : in  bit;
+               I_read : in bit;
                I_addr : in  bit_VECTOR (63 downto 0);
                I_data : in  bit_VECTOR (63 downto 0);
                O_data : out  bit_VECTOR (63 downto 0));
@@ -83,7 +84,8 @@ BEGIN
     data: data_ram PORT MAP 
     (
         I_clk => clk,
-        I_we => dmMemWrite,
+        I_write => dmMemWrite,
+        I_read => dmMemRead,
         I_addr => dmAddr,
         I_data => dmIn,
         O_data => dmOut
