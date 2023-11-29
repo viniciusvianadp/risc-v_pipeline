@@ -102,10 +102,11 @@ BEGIN
     stim_proc: process
     begin  
         reset <= '1';
-        wait for clk_period*10;
-    reset <= '0';
-      -- insert stimulus here 
-        wait;
+        wait for 1 ps;
+        reset <= '0';
+        -- insert stimulus here 
+        wait for clk_period*100;
+        report "simulation finished successfully" severity FAILURE;
     end process;
 
 END;
