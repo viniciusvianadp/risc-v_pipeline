@@ -27,8 +27,8 @@ begin
 
   process (I_clk)
   begin
-    if rising_edge(I_clk) then
-      if (I_we = '1') then
+    if (I_clk'event and (I_clk = '1' or I_clk = '0')) then
+      if (I_write = '1') then
         dt_ram(to_integer(unsigned(I_addr(63 downto 0)))) <= I_data;
         O_data <= I_data;
       elsif (I_we = '0' and I_re = '1') then
