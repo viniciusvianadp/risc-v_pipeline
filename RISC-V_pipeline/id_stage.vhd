@@ -157,6 +157,7 @@ architecture id_arc of id_stage is
     signal forwardA, forwardB : bit_vector(1 downto 0);
     signal forwarding_rr1, forwarding_rr2 : bit_vector(63 downto 0);
     signal s_id_ex_control_mux_o : bit_vector(7 downto 0);
+    signal s_forwardA, s_forwardB : bit_vector(1 downto 0);
 
   begin
 
@@ -264,9 +265,13 @@ architecture id_arc of id_stage is
           mem_wb_regWrite => mem_wb_regWrite,
           rs1 => if_id_imOut(19 downto 15),
           rs2 => if_id_imOut(24 downto 20),
-          forwardA => forwardA,
-          forwardB => forwardB
+          forwardA => s_forwardA,
+          forwardB => s_forwardB
        );
+
+      -- forwardA and forwardB will only be used if the instruction is a beq
+      forwardA <= s_forwardA  when (if_id_imOut(6 downto 0) = "1100011") else "00";
+      forwardB <= s_forwardB  when (if_id_imOut(6 downto 0) = "1100011") else "00";
 
       rr1_sel : mux4to1
         generic map(

@@ -19,7 +19,7 @@ entity processor is
 end entity processor;
 
 architecture structural of processor is
-    component reg is
+    component reg_falling_edge is
       generic(
       size : natural := 64
       );
@@ -28,7 +28,7 @@ architecture structural of processor is
           i : in bit_vector (size-1 downto 0);
           o : out bit_vector (size-1 downto 0)
       );
-     end component reg;
+     end component reg_falling_edge;
      component if_stage is
       port(
         -- Inputs
@@ -127,12 +127,13 @@ architecture structural of processor is
     signal if_id_imOut: bit_vector(31 downto 0);
     signal if_id_PC_out: bit_vector(63 downto 0);
     -- ID/EX
-    signal id_ex_reg_i, id_ex_reg_o: bit_vector(208 downto 0);
+    signal id_ex_reg_i, id_ex_reg_o: bit_vector(218 downto 0);
     signal id_ex_instruct_extended, id_ex_readData2, id_ex_readData1: bit_vector(63 downto 0);
     signal id_ex_writeReg: bit_vector(4 downto 0);
     signal id_ex_aluCtl_inst: bit_vector(3 downto 0);
     signal id_ex_control_ex, id_ex_control_mem: bit_vector(2 downto 0);
     signal id_ex_control_wb: bit_vector(1 downto 0);
+    signal id_ex_rs1, id_ex_rs2: bit_vector(4 downto 0);
     -- EX/MEM
     signal ex_mem_reg_i, ex_mem_reg_o: bit_vector(137 downto 0);
     signal ex_mem_writeData, ex_mem_ula_result: bit_vector(63 downto 0);
@@ -176,7 +177,7 @@ architecture structural of processor is
       if_id_reg_i(31 downto 0) <= imOut;
       if_id_reg_i(95 downto 32) <= PC_out;
 
-      if_id: reg
+      if_id: reg_falling_edge
        generic map(
         size => 96
         )
@@ -235,10 +236,12 @@ architecture structural of processor is
       id_ex_reg_i(203 downto 201) <= id_ex_control_mux_o(2 downto 0); 
       id_ex_reg_i(206 downto 204) <= id_ex_control_mux_o(5 downto 3);
       id_ex_reg_i(208 downto 207) <= id_ex_control_mux_o(7 downto 6);
+      id_ex_reg_i(213 downto 209) <= if_id_imOut(19 downto 15);
+      id_ex_reg_i(218 downto 214) <= if_id_imOut(24 downto 20);
 
-      id_ex: reg
+      id_ex: reg_falling_edge
         generic map(
-          size => 209
+          size => 219
         )
         port map(
           en => '1', 
@@ -257,6 +260,8 @@ architecture structural of processor is
         id_ex_control_ex <= id_ex_reg_o(203 downto 201);
         id_ex_control_mem <= id_ex_reg_o(206 downto 204);
         id_ex_control_wb <= id_ex_reg_o(208 downto 207);
+        id_ex_rs1 <= id_ex_reg_o(213 downto 209);
+        id_ex_rs2 <= id_ex_reg_o(218 downto 214);
 
       -------------------------------------------------------------------------
       -- STAGE 3: EXECUTE
@@ -276,8 +281,8 @@ architecture structural of processor is
           mem_wb_registerRd => mem_wb_writeReg,
           mem_wb_regWrite => mem_wb_regWrite,
           mem_wb_writeData => writeData,
-          rs1 => id_ex_instruct_extended(19 downto 15),
-          rs2 => id_ex_instruct_extended(24 downto 20),
+          rs1 => id_ex_rs1,
+          rs2 => id_ex_rs2,
           -- outputs
           ula_result => ula_result
         );
@@ -293,7 +298,7 @@ architecture structural of processor is
       ex_mem_reg_i(135 downto 133) <= id_ex_control_mem;
       ex_mem_reg_i(137 downto 136) <= id_ex_control_wb;
 
-      ex_mem: reg
+      ex_mem: reg_falling_edge
         generic map(
           size => 138
         )
@@ -339,7 +344,7 @@ architecture structural of processor is
       mem_wb_reg_i(132 downto 69) <= dmOut;
       mem_wb_reg_i(134 downto 133) <= ex_mem_control_wb;
 
-      mem_wb: reg
+      mem_wb: reg_falling_edge
         generic map(
           size => 135
         )

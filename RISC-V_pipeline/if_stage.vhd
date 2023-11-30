@@ -27,7 +27,7 @@ architecture if_arc of if_stage is
             sel : in bit
         );
     end component mux2to1;
-    component reg is
+    component reg_falling_edge is
         generic(
             size : natural := 32
         );
@@ -36,7 +36,7 @@ architecture if_arc of if_stage is
           i : in bit_vector (size-1 downto 0);
           o : out bit_vector (size-1 downto 0)
         );
-    end component reg;
+    end component reg_falling_edge;
     component alu is
         generic (
           size : natural := 64
@@ -88,7 +88,7 @@ architecture if_arc of if_stage is
         Co => open
      );
 
-    programCounter : reg 
+    programCounter : reg_falling_edge 
        generic map(size => 64)
        port map(
           r => reset, 
